@@ -12,6 +12,7 @@ This guide covers building, testing, installing and packaging scrcpy-gui on Linu
 - [Using a prebuilt Slint SDK](#using-a-prebuilt-slint-sdk)
 - [Desktop setup after installing](#desktop-setup-after-installing)
 - [Troubleshooting](#troubleshooting)
+- [NixOS](#nixos)
 
 ---
 
@@ -172,3 +173,70 @@ The Slint library from the SDK is installed and packaged with the app as usual.
 | `error while loading shared libraries: libslint_cpp.so` | Keep `bin/` and `lib/` side by side as installed; the binary looks in `../lib`. |
 | Drag-and-drop upload doesn't work | Drops are supported in Wayland sessions; under X11, use the upload icon. |
 | Update says it can't install | The install folder isn't writable (for example under `/usr`), or you're running from `build/`. Reinstall into `~/.local` or update manually. |
+| `Could not start dynamically linked executable` (NixOS) | Use the flake or nix-ld; see [NixOS](#nixos). |
+
+## NixOS
+
+Release tarballs are generic Linux binaries. They expect `/lib64/ld-linux-x86-64.so.2`, which NixOS doesn't provide, so they fail with `Could not start dynamically linked executable`. Use the flake instead. It builds Slint and the app from source against nixpkgs.
+
+```sh
+nix run github:DeFerence3/scrcpy-gui  # or `nix run .` in a checkout
+nix build .                          # result/bin/scrcpy-ui
+nix develop                          # build tools + a Nix-built Slint for cmake
+```
+
+To install it on NixOS, add the flake as an input to your system flake and import its module:
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "nixpkgs/nixos-unstable";
+    scrcpy-gui = {
+      url = "github:DeFerence3/scrcpy-gui";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = inputs @ { nixpkgs, ... }: {
+    nixosConfigurations.<host> = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./configuration.nix
+        inputs.scrcpy-gui.nixosModules.default
+        {
+          programs.scrcpy-gui = {
+            enable = true;
+            autostart = true;  # optional: start hidden in the tray at login
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+Then run `sudo nixos-rebuild switch --flake .#<host>`. The module builds the app with your system's nixpkgs.
+
+| Option | Default | Effect |
+|---|---|---|
+| `programs.scrcpy-gui.enable` | `false` | Installs `scrcpy-ui`, its desktop entry and icon. |
+| `programs.scrcpy-gui.autostart` | `false` | Adds a systemd user service that runs `scrcpy-ui --startup` with `graphical-session.target`. Your session has to start that target: GNOME, KDE, UWSM and recent Hyprland do. Otherwise, use your compositor's autostart. |
+| `programs.scrcpy-gui.package` | built from the flake | Overrides the package. |
+
+The flake also has `overlays.default` (adds `pkgs.scrcpy-gui`, for `home.packages` or `environment.systemPackages`). adb needs no udev rules or `adbusers` group, because systemd's built-in uaccess rules cover Android devices.
+
+The package installs the desktop entry and icon. It falls back to nixpkgs' `scrcpy` and `adb` when they aren't on your `PATH`. A Nix-installed copy doesn't update itself; update the flake input instead. The Nix files live in `flake.nix` and `packaging/nix/`. When you bump Slint in `packaging/nix/slint-cpp.nix`, update both hashes.
+
+To keep using the release tarball, enable [nix-ld](https://github.com/nix-community/nix-ld) with the libraries the app links and the ones Slint loads at runtime:
+
+```nix
+programs.nix-ld = {
+  enable = true;
+  libraries = with pkgs; [
+    stdenv.cc.cc.lib systemd wayland fontconfig freetype libxkbcommon
+    libx11 libxcursor libxi libxrandr libxcb
+  ];
+};
+```
+
+Then run `sudo nixos-rebuild switch` and log in again so `NIX_LD` is set.

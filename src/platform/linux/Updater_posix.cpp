@@ -186,7 +186,7 @@ std::filesystem::path install_prefix(std::string &reason) {
     return {};
   }
   auto prefix = bin.parent_path();
-  if (prefix == "/usr") {
+  if (prefix == "/usr" || prefix.string().rfind("/nix/store/", 0) == 0) {
     reason = "This copy is managed by your package manager";
     return {};
   }

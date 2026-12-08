@@ -70,6 +70,8 @@ This adds **scrcpy-gui** to your app launcher. You also need:
 - a tray that supports StatusNotifierItem (Waybar, Quickshell/Omarchy, KDE Plasma, or GNOME with the AppIndicator extension), and
 - an `xdg-desktop-portal` backend for file dialogs (for example `xdg-desktop-portal-gtk`).
 
+On NixOS, install it with the flake's NixOS module (`programs.scrcpy-gui.enable = true;`). See [NixOS](docs/build-linux.md#nixos).
+
 ## Quick start
 
 1. **Enable USB debugging** on your phone: *Settings → About phone →* tap **Build number** 7 times, then *Developer options →* **USB debugging**.
