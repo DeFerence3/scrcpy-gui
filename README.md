@@ -25,6 +25,15 @@ A small, fast tray app for [scrcpy](https://github.com/Genymobile/scrcpy) on Win
 
 ---
 
+> [!WARNING]
+> #### *This is a vibe coded project!!*
+>
+> I tried my best to inspect and verify the code my self, but there can be slop included.
+> Hey, at least stuff works good :)
+>
+
+---
+
 ## Why scrcpy-gui?
 
 [scrcpy](https://github.com/Genymobile/scrcpy) is excellent, but it runs from the command line. You type `adb devices`, remember the right flags, and do it again for each phone. scrcpy-gui puts all of that in your tray:
